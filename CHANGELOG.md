@@ -1,7 +1,5 @@
 # Changelog
 
-Last edited: 2026-11-19.
-
 ## Unreleased
 
 - Add reviewed human/AI PNG source adapters, manual provenance/rights gate and

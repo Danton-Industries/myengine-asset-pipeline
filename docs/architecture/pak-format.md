@@ -1,118 +1,83 @@
-# .pak Wire Format
+# The .pak format and runtime
 
-This document describes the implemented **version 1** on-disk `.pak` wire format
-used by the asset pipeline. Reviewed against `include/pak_format.h`,
-`src/pak_writer.cpp` and `src/pak_reader.cpp` on 2026-11-22. It is versioned,
-but **the current reader rejects unknown versions and struct sizes**; no
-forward/backward compatibility beyond the implemented v1 contract is implied.
+**A `.pak` is one file holding many assets: a 64-byte header, the asset bytes back to back, then a table of contents with one 64-byte entry per asset.** `assetc` writes it and `asset_runtime` reads it. There is exactly one version today, version 1, and the reader rejects anything else.
 
-## High-level layout
+Checked against `main` at `a0c07ad` on 2026-12-03 (`include/pak_format.h`, `include/asset_runtime.h`, `src/pak_writer.cpp`, `src/pak_reader.cpp`).
 
-File layout (all multi-byte integer fields are little-endian):
+## Where the code lives
 
-- `PakHeaderWire` (exactly 64 bytes)
-- Blob data (zero or more stored asset blobs, written back-to-back)
-- `PakTocEntryWire` array (exactly 64 bytes per entry)
+| Part | Files |
+| --- | --- |
+| Wire structs and constants | `include/pak_format.h` |
+| Runtime API (`PakMount`) | `include/asset_runtime.h`, `src/pak_reader.cpp` |
+| Writer and packer CLI | `src/pak_writer.cpp`, `tools/assetc/` |
+| Hashes | `include/xxhash64.h` (asset IDs), BLAKE3 (content hashes) |
+| Tests | `tests/pak_*.cpp`, `tests/test_assetc.py` |
 
-The header contains offsets and sizes that point to the TOC and version info.
+## Layout
 
-## PakHeader (C representation)
+```text
+[Header 64 B][Blob A][Blob B][Blob C][TOC entry A 64 B][TOC entry B 64 B][TOC entry C 64 B]
+```
 
-See `include/pak_format.h` for the packed `PakHeaderWire` definition.
-The v1 header is **64 bytes** and currently contains:
+All integers are little-endian. The header points at the table of contents (TOC), and each TOC entry points back at its blob.
 
-- `magic[8]` — exactly `MYPAK` followed by bytes `00 00 01` (`PAK_MAGIC`), **not** an arbitrary ASCII identifier.
-- `format_version` (uint32) — exactly `1` (`PAK_FORMAT_VERSION`).
-- `header_size` (uint32) — exactly `64`, checked by the reader.
-- `toc_offset` (uint64) — file offset of the TOC; at least 64 even for an empty pack. A temporary zero during writing is a placeholder, not a valid finalized pack.
-- `toc_count` (uint32) — number of TOC entries; zero is supported.
-- `toc_entry_size` (uint32) — exactly `64`, checked by the reader.
-- `toc_hash` (16 bytes) — BLAKE3-128 of the raw TOC bytes. The writer computes it even for an empty TOC.
-- `reserved[16]` — reserved bytes, zero-filled by the current writer.
+### Header (`PakHeaderWire`, 64 bytes)
 
-All fields are stored in little-endian.
+| Field | Type | Value |
+| --- | --- | --- |
+| `magic` | 8 bytes | `MYPAK` then bytes `00 00 01` |
+| `format_version` | uint32 | `1` |
+| `header_size` | uint32 | `64` |
+| `toc_offset` | uint64 | Where the TOC starts; at least 64, even for an empty pack |
+| `toc_count` | uint32 | Number of assets; zero is allowed |
+| `toc_entry_size` | uint32 | `64` |
+| `toc_hash` | 16 bytes | BLAKE3-128 of the raw TOC bytes, always written |
+| `reserved` | 16 bytes | Zero |
 
-## TOC entry (PakTocEntryWire)
+### TOC entry (`PakTocEntryWire`, 64 bytes)
 
-Each v1 TOC entry is a fixed-size **64-byte packed** `PakTocEntryWire` with:
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | uint64 | Asset ID: XXH64 (seed 0) of the asset's path key |
+| `type`, `type_version` | uint16 each | Project-defined asset type and its layout version |
+| `flags` | uint32 | `Encrypted` (bit 0), `Streamable` (bit 1), or zero |
+| `compression` | uint8 | `0` none, `1` zstd |
+| `reserved0` | 3 bytes | Zero |
+| `data_offset` | uint64 | Where the blob starts |
+| `stored_size` | uint64 | Bytes on disk (compressed size if compressed) |
+| `raw_size` | uint64 | Bytes after decompression; 0 for an empty asset |
+| `content_hash` | 16 bytes | BLAKE3-128 of the raw bytes |
+| `reserved1` | 4 bytes | Zero |
 
-- `id` (uint64) — AssetId computed as `XxHash64(canonical_key)`.
-- `type` (uint16) — Asset type identifier (project-defined enum).
-- `type_version` (uint16) — Version of the type layout.
-- `flags` (uint32) — `TocFlags` bitfield (`Encrypted`, `Streamable`, or zero); bit width is **32**, not 16.
-- `compression` (uint8) — `0 = None`, `1 = Zstd` (other values reserved).
-- `reserved0[3]` immediately after compression, and `reserved1[4]` at the end; all are included in the 64-byte serialized entry.
-- `data_offset` (uint64) — offset to the stored bytes for this asset.
-- `stored_size` (uint64) — stored size (after compression if compressed), at bytes 28–35 of the TOC entry.
-- `raw_size` (uint64) — uncompressed size (0 for empty asset), at bytes 36–43.
-- `content_hash` (16 bytes) — BLAKE3-128 of the raw (uncompressed) bytes.
+**Example.** Packing a folder with `textures/stone.png` gives one entry whose `id` is `XxHash64("textures/stone.png")`. Rename the file to `textures/Stone.png` and the ID changes, because keys are case-preserving.
 
-TOC entries are serialized using the explicit one-byte-packed wire structs.
-The writer computes the hash over the concatenated 64-byte entries. The
-reader checks all header/entry sizes, TOC offsets, payload bounds, duplicate
-IDs and supported compression values even when hashing is disabled; with
-`verify_toc_hash=true` it also recomputes and compares the TOC digest.
+## Runtime API
 
-## Hashing and identity
+- `PakMount::Open(path, error, verify_toc_hash)` returns a mount, or `nullptr` with `error` set.
+- `Has(id)` and `GetInfo(id)` answer from the TOC without reading the blob.
+- `Load(id, error, verify_content_hash)` returns the asset bytes.
+- `LoadTo(id, buffer, ...)` decodes into a buffer the caller owns, and fails with `BufferTooSmall` if it doesn't fit.
 
-- AssetId: `XxHash64` over a canonical UTF-8 asset key string (the writer is
-  responsible for defining and using a canonical key for each asset).
-- Content hash: `BLAKE3-128` (first 128 bits of the BLAKE3 output) computed over
-  the raw uncompressed bytes. This is stored in the TOC entry and used for
-  optional verification at load time.
+## Rules a change must keep
 
-## Compression
+- **The reader checks structure even with hashing off.** Header and entry sizes, offsets without overflow, blob bounds, raw versus stored sizes, known compression values and unique IDs are always checked. `verify_toc_hash=false` skips only the digest.
+- **Version 1 is exact.** An unknown `format_version`, `header_size` or `toc_entry_size` is rejected, not skipped over. Appending a field is a breaking change.
+- **A new layout is a new version.** Bump `PAK_FORMAT_VERSION`, write explicit accept and reject rules in both reader and writer, and add tests.
+- **Decoding is bounded.** Truncated or trailing zstd data fails cleanly instead of looping.
 
-- Compression is optional per-entry. Current supported compression algorithm is
-  `zstd` (stored as `Compression::Zstd`). When compressed, `stored_size` is the
-  compressed size and `raw_size` is the original uncompressed size.
-- Readers use `compression` to choose the decompressor. If decompression fails,
-  the reader returns `AssetError::DecompressFailed`.
+## Status
 
-## Endianness & portability
+| Capability | Status |
+| --- | --- |
+| Pack, load, hash checks, optional zstd per asset | Functional |
+| `LoadTo` into caller buffers | Functional |
+| Installed CMake package (`find_package`) | Functional |
+| Big-endian hosts | Missing. The structs are read in native memory order |
+| `Encrypted` and `Streamable` flags | Missing. The bits are defined, nothing acts on them |
+| Reading future format versions | Missing by design |
 
-- The v1 wire contract requires little-endian integers. The included C++
-  reader/writer use packed native-memory structs and assume a little-endian
-  host; they do **not** perform cross-endian conversion. Big-endian support
-  needs explicit encoding/decoding code and compatibility tests.
-- The current v1 reader requires **exactly** 64-byte header and TOC entries.
-  `toc_entry_size` is validated, not used to skip unknown trailing fields.
+## Known limits
 
-## Versioning
-
-- The current reader requires `format_version == 1`. Any unknown version,
-  header size or TOC-entry size is rejected, not migrated or ignored.
-- Any incompatible field change needs a **new format version** and an explicit
-  matching reader/writer compatibility decision and tests. Simply appending
-  fields or enlarging the structs is not accepted by today's reader.
-
-## Example layout
-
-[Header][BlobA][BlobB][BlobC][TOC-entry-A][TOC-entry-B][TOC-entry-C]
-
-- The header points to the TOC offset; each TOC entry points back to the blob
-  data offset, sizes, and content hash.
-
-## Runtime API (summary)
-
-- `std::unique_ptr<asset::PakMount> asset::PakMount::Open(const std::string& path, AssetError& out_err, bool verify_toc_hash)`
-  - Returns a `unique_ptr` on success, or `nullptr` and sets `out_err` on failure.
-- `bool PakMount::Has(AssetId id) const` — quick membership check.
-- `std::optional<AssetInfo> PakMount::GetInfo(AssetId id) const` — metadata only.
-- `std::optional<AssetBlob> PakMount::Load(AssetId id, AssetError& out_err, bool verify_content_hash) const` — load and optionally verify content hash.
-
-See `include/asset_runtime.h` for exact types and `src/pak_reader.cpp` /
-`src/pak_writer.cpp` for reference implementations.
-
-## Notes and recommendations
-
-- Writer should compute and store canonical keys and use `XxHash64` consistently.
-- The current writer **always records** `toc_hash`, including for empty TOCs.
-  The reader verifies it by default and can disable just the digest check via
-  `PakMount::Open(..., verify_toc_hash=false)`; mandatory structural checks
-  still apply.
-- Treat any changed field order, size, meaning or additional wire field as a
-  versioned format change. Update both writer and reader with explicit
-  compatibility/rejection rules and tests; append-only edits to v1 structs
-  are **not** accepted by the current reader.
-
+- Little-endian hosts only; Windows builds have never been exercised.
+- The asset `type` values are defined by each game, not by this repo.

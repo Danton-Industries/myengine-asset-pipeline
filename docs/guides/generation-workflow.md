@@ -1,8 +1,6 @@
-# Generation candidates and quarantine (v1)
+# Generate candidate art safely
 
-Last edited: 2026-11-22. This is an **authoring** interface, not runtime inference.
-Current provider availability reviewed against `tools/assetgenerate.py` and
-[the real-asset guide](creating-real-assets.md); no paid request or new image generation was run.
+**Goal: generate candidate images into a quarantined folder that `assetc` refuses to pack until a person reviews and approves them.** `tools/assetgenerate.py` does this. The free offline mock is the default; the paid OpenAI adapter needs explicit flags ([real assets](creating-real-assets.md)).
 
 The existing tools have three distinct duties:
 

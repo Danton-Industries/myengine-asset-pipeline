@@ -1,76 +1,57 @@
-# CI & Release Checklist
+# Contributing
 
-Last edited: 2026-11-23. Last reviewed: 2026-11-23 (source CMake guard, Git tag/release metadata and hosted CI workflow scope; no local native build).
+**Open a small PR against `main`, get CI green on its exact head, and merge it yourself only if it is low-risk; art, rights, paid generation and releases always wait for the maintainer.** The cross-repo branch and PR workflow is MyEngine2's; this page lists only what this repo adds or does differently.
 
-This is a **recommended/manual release verification checklist**, not a
-statement that every check below is implemented as an automatic PR gate.
-Current source admission is **Clang/AppleClang only** (`CMakeLists.txt` rejects
-GCC and MSVC). The path-scoped GitHub Actions workflows check asset-source,
-atlas, candidate and image-provider contracts. Relevant C++/CMake changes also
-trigger Clang pak/runtime tests with Zstd disabled and enabled (10 and 11 CTests),
-plus a Zstd-enabled Clang **ASan + UBSan** lane (11 CTests). These checks are
-not a substitute for the complete release, installed-consumer, downstream
-integration and sanitizer-configuration validation matrix. A `v1.1.0` tag
-exists, but no GitHub Release entry was
-published at the 2026-11-22 audit. This document does **not** publish one.
+## Before you start
 
-## Recommended CI jobs
+- `main` is the integration branch here (there is no `develop`). Start a short-lived branch from current `origin/main`.
+- Check open PRs first. Finishing an existing PR beats starting a new branch, and three open implementation branches is the soft limit.
+- Plan in issues, not in branches or Markdown TODO lists.
 
-1. Build (Release) with a supported Clang toolchain
-   - `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++`
-   - `cmake --build build -j`
+## Make the change
 
-2. Unit tests
-   - `ctest --test-dir build --verbose`
+1. Build and run the tests from the [README](../../README.md#build-and-test).
+2. For a change to the `.pak` layout, bump `PAK_FORMAT_VERSION` in `include/pak_format.h`, update [pak format](../architecture/pak-format.md) and `CHANGELOG.md`, and add reader and writer tests. Today's reader rejects anything it doesn't know, so there is no silent compatibility.
+3. Open the PR with `Closes #N` or `Part of #N` on its own line and the commands you ran.
 
-3. Static analysis (clang-tidy)
-   - Configure `-DENABLE_CLANG_TIDY=ON` and run a `build-tidy` build to collect warnings.
-   - Supply project-specific filters/checks in `.clang-tidy` or the invocation when needed.
+## What CI runs
 
-4. AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan)
-   - For C++/CMake changes, `.github/workflows/pak-sanitizers.yml` now runs a
-     Zstd-enabled Clang Debug build with ASan, UBSan, leak detection and the
-     11 pak/runtime/packer CTests on GitHub-hosted Ubuntu.
-   - For releases, explicitly validate any additional required compiler,
-     configuration, dependency and installed-consumer sanitizer combinations.
-     The path-scoped CI result is not a complete sanitizer certification.
+All workflows are path-scoped, so a PR only runs the jobs its files touch.
 
-5. Optional: MemorySanitizer (MSan), other sanitizer configurations and additional platforms for more coverage.
+| Workflow | Runs when | Checks |
+| --- | --- | --- |
+| `pak-sanitizers.yml` | C++ or CMake changes | Clang build with zstd off and on (10 and 11 CTests), plus a zstd ASan, UBSan and leak build |
+| `source-prep.yml` | `assetprep` changes | Source manifest and staging contract |
+| `atlas-prep.yml` | `atlasprep` or its guide changes | Atlas layout with pinned Pillow 12.0.0 |
+| `generation-candidates.yml` | `assetgenerate` or packer changes | Mock provider, and `assetc` refusing quarantined input |
+| `candidate-review.yml` | `candidate_review` or its guide changes | Contact sheet and quarantine checks |
+| `openai-images-contract.yml` | OpenAI adapter changes | Request contract only. CI never makes a paid call |
 
-6. Packaging job
-   - Build and `cmake --install` to a temporary prefix and verify `find_package` works from that prefix.
+A skipped workflow is not a pass. CI is also not a full release check (see below).
 
-## Release checklist (manual steps)
+## Merge rule
 
-1. Update `CMakeLists.txt` project `VERSION` and tag accordingly (semantic versioning recommended).
-2. If you make wire-format changes, increment the `format_version` constant in `include/pak_format.h` and document the change in `docs/architecture/pak-format.md` and `CHANGELOG.md`.
-3. Execute the complete relevant **release validation matrix** (Clang build,
-   tests, clang-tidy, ASan, installed consumer and integration as applicable),
-   running the non-automated checks explicitly and recording their outcomes.
-   A green path-scoped GitHub Actions result alone does not certify this matrix.
-4. After the required owner publication approval, create the intended tag
-   and a **separate GitHub Release** with release notes and CHANGELOG entry;
-   do not describe a tag alone as a published GitHub Release.
-5. Optionally publish release artifacts (archives) with prebuilt binaries for common platforms.
-6. Update documentation and examples in `README.md` if any API or usage has changed.
+| Change | Author may merge on green? |
+| --- | --- |
+| Docs, test fixtures, offline Python tools | Yes, if focused and reviewed |
+| Non-visual C++ logic | Yes, with the affected tests passing |
+| CI, CMake, packaging scripts | Only with independent exact-head CI and a permissions review |
+| Anything that changes how art looks in a game | No. Needs a native capture and the maintainer's approval |
+| New production art, asset rights, paid image generation | No. Needs the maintainer's approval |
+| Security, credentials, releases, tags | No. Needs the maintainer's explicit go |
 
-## Publishing
+Before merging, re-fetch the PR head and checks and squash-merge with an expected-head guard. After merging, confirm GitHub shows it merged and delete the branch. Never weaken branch protection or required checks to get a merge through.
 
-- After tagging and building, downstream users can `find_package` the installed artifacts (see README). When publishing, provide a short example in the release notes showing how to `find_package` the installed package.
+## Releasing
 
-## Notes
+A tag is not a release. The current version is 1.1.0 (`project(... VERSION 1.1.0)` in `CMakeLists.txt`); no GitHub Release has been published.
 
-- Prefer reproducible builds: use tagged dependencies in `FetchContent` declarations.
-- Keep wire-format changes backward-compatible where possible (append-only fields and `toc_entry_size` support).
+1. Update the version in `CMakeLists.txt` and the `CHANGELOG.md` entry.
+2. Run the full matrix by hand and record the results: Clang Release build and tests, clang-tidy (`-DENABLE_CLANG_TIDY=ON`), ASan and UBSan, an installed-consumer check (`cmake --install` to a temporary prefix, then `find_package` from it), and the MyEngine2 integration build.
+3. With the maintainer's approval, create the tag and a separate GitHub Release with notes.
 
-## Review validation — 2026-11-14
+## Common failures
 
-- Standalone Clang Debug/Werror: 11 CTest suites pass, including six Python CLI scenarios.
-- AddressSanitizer + UndefinedBehaviorSanitizer + leak detection: all 11 suites pass.
-- Without zstd: all 10 applicable suites pass, including failed-compression output preservation.
-- The six new CLI scenarios each fail against the preceding implementation.
-- Installed-package consumer and engine integration are checked before publication.
-
-The source uses little-endian wire structs. Windows replacement uses the native
-replace-existing operation; Windows compilation/runtime were not exercised here.
-No version bump or release tag is implied by committing and pushing these changes.
+- **Configure fails downloading xxHash or BLAKE3**: no network. Point `FETCHCONTENT_SOURCE_DIR_XXHASH` and `FETCHCONTENT_SOURCE_DIR_BLAKE3` at local copies.
+- **`assetc` refuses to pack**: the input folder contains `.asset-pipeline-quarantine.json`, so it holds unreviewed candidates. See [generation workflow](generation-workflow.md).
+- **Atlas or review tests are missing from CTest**: Pillow isn't installed. `python3 -m pip install Pillow==12.0.0`.

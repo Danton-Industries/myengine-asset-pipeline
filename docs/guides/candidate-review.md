@@ -1,6 +1,6 @@
-# Visual review of generated candidates
+# Review generated candidates
 
-Last edited: 2026-11-19. This is a **review aid**, not automatic art approval.
+**Goal: put quarantined candidates side by side on one contact sheet so a person can choose, without approving anything automatically.** `tools/candidate_review.py` does this.
 
 The approved pipeline now has four authoring steps:
 
