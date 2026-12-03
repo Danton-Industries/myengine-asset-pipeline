@@ -2,7 +2,7 @@
 
 Last edited: 2026-11-19. Status: offline authoring; renderer integration not yet shipped.
 
-Run this step after the reviewed source adapters in [SOURCE_WORKFLOW.md](SOURCE_WORKFLOW.md).
+Run this step after the reviewed source adapters in [source workflow](source-workflow.md).
 Human and AI artwork both become ordinary approved PNG files. This step never
 calls an AI service, uses provider credentials, or changes the .pak wire format.
 

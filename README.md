@@ -43,7 +43,7 @@ build/tools/assetc/assetc assets assets-compressed.pak --compress
 ```
 
 `--compress` requires a build with zstd support. The CLI also accepts an optional
-cache filename. [Wire format](docs/PAK_FORMAT.md) records the pack layout.
+cache filename. [Wire format](docs/architecture/pak-format.md) records the pack layout.
 Asset IDs use XXH64 with seed zero; content hashes use BLAKE3 truncated to 128 bits.
 The separate `Hash64` utility uses standard FNV-1a; it is not the pack ID algorithm.
 
@@ -115,7 +115,7 @@ basic PNG structure, and creates a deterministic provenance sidecar **outside**
 the staging tree. It does not call image-generation APIs or modify the existing
 `.pak` wire format. After staging, pass the output directory to `assetc` as usual.
 
-See [Source workflow](docs/SOURCE_WORKFLOW.md) for the manifest contract,
+See [Source workflow](docs/guides/source-workflow.md) for the manifest contract,
 review/rights requirements, staging commands and next milestones.
 
 ```sh
@@ -130,7 +130,7 @@ optionally resizes high-resolution approved masters, extrudes edge padding,
 and emits per-frame atlas rectangles and pivots as JSON.
 Pass its pack-ready output to the existing `assetc`; runtime does not need
 Python, Pillow, AI services or a new wire format. See
-[atlas workflow](docs/ATLAS_WORKFLOW.md) for a layout manifest and commands.
+[atlas workflow](docs/guides/atlas-workflow.md) for a layout manifest and commands.
 
 ## Offline candidate generation
 
@@ -140,7 +140,7 @@ quarantined candidates, an auditable prompt digest and explicit cost metadata.
 Only reviewed and manually approved PNGs may pass through `assetprep`.
 `assetc` refuses any input tree containing the quarantine marker, even with
 a valid incremental cache. The default mock runs entirely offline; a separate, explicitly gated paid
-Images API adapter is documented below. See [generation workflow](docs/GENERATION_WORKFLOW.md).
+Images API adapter is documented below. See [generation workflow](docs/guides/generation-workflow.md).
 
 ## Candidate preview sheets
 
@@ -148,7 +148,7 @@ The optional `tools/candidate_review.py` creates a review-only contact sheet
 from quarantined generated PNGs, verifies every candidate against its SHA-256
 receipt, and emits another quarantine marker to keep previews out of `assetc`.
 It never approves or promotes content. See
-[candidate review](docs/CANDIDATE_REVIEW.md) for commands and safety boundaries.
+[candidate review](docs/guides/candidate-review.md) for commands and safety boundaries.
 
 ## First real artwork: ChatGPT image imports or opt-in paid API
 
@@ -161,7 +161,7 @@ one-image, low-quality, transparent PNG API generation with `OPENAI_API_KEY` and
 `--allow-paid-generation`. It never auto-approves art and is never called by CI.
 The $0.50 request allowance is **not a guaranteed cost cap**, and API usage is
 billed separately from ChatGPT. See
-[first real assets](docs/CREATING_REAL_ASSETS.md) for tested setup and examples.
+[first real assets](docs/guides/creating-real-assets.md) for tested setup and examples.
 
 ## Import artwork generated outside the API
 
@@ -171,4 +171,4 @@ format used by `candidate_review.py`. It records the provided source and
 prompt fingerprint without falsely claiming a model identity, seed or cost.
 The original files are never changed. Review images and rights before manually
 copying selected artwork into the `assetprep` approved-source manifest.
-See [creating real assets](docs/CREATING_REAL_ASSETS.md) for the import spec.
+See [creating real assets](docs/guides/creating-real-assets.md) for the import spec.

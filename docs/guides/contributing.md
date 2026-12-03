@@ -43,7 +43,7 @@ published at the 2026-11-22 audit. This document does **not** publish one.
 ## Release checklist (manual steps)
 
 1. Update `CMakeLists.txt` project `VERSION` and tag accordingly (semantic versioning recommended).
-2. If you make wire-format changes, increment the `format_version` constant in `include/pak_format.h` and document the change in `docs/PAK_FORMAT.md` and `CHANGELOG.md`.
+2. If you make wire-format changes, increment the `format_version` constant in `include/pak_format.h` and document the change in `docs/architecture/pak-format.md` and `CHANGELOG.md`.
 3. Execute the complete relevant **release validation matrix** (Clang build,
    tests, clang-tidy, ASan, installed consumer and integration as applicable),
    running the non-automated checks explicitly and recording their outcomes.

@@ -42,10 +42,10 @@ Last edited: 2026-11-19.
   - Stable on-disk `.pak` wire format with header/TOC layout.
 - Developer tooling:
   - Clang-tidy integration (optional), AddressSanitizer builds available.
-  - CI/release checklist added in `docs/CI_RELEASE.md`.
+  - CI/release checklist added in `docs/guides/contributing.md`.
 - Documentation:
   - `README.md` expanded with usage and consumption examples.
-  - `docs/PAK_FORMAT.md` added describing the wire format.
+  - `docs/architecture/pak-format.md` added describing the wire format.
 
 
   ## v1.1.0 - 2025-12-19
