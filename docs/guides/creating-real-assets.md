@@ -1,6 +1,6 @@
-# Producing the first real game assets
+# Create the first real assets
 
-Last reviewed: 2026-11-19.
+**Goal: get the first real artwork into a `.pak`, either from ChatGPT by hand (recommended first) or from one opt-in paid API call.** Both routes end in the same human review and rights check.
 
 Our image-production pipeline is already capable of packaging real PNGs. There are
 two ways to obtain them today. Neither requires modifying MyEngine2, platformer,

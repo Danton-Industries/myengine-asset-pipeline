@@ -10,7 +10,7 @@ on:
       - 'tests/test_assetgenerate.py'
       - 'tests/test_candidate_review.py'
       - 'tests/test_candidate_import.py'
-      - 'docs/CANDIDATE_REVIEW.md'
+      - 'docs/guides/candidate-review.md'
       - 'tests/CMakeLists.txt'
       - '.github/workflows/candidate-review.yml'
   push:

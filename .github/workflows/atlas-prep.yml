@@ -6,7 +6,7 @@ on:
       - 'tools/atlasprep.py'
       - 'tools/assetprep.py'
       - 'tests/test_atlasprep.py'
-      - 'docs/ATLAS_WORKFLOW.md'
+      - 'docs/guides/atlas-workflow.md'
       - '.github/workflows/atlas-prep.yml'
   push:
     branches: [main]

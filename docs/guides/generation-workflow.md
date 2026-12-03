@@ -1,8 +1,6 @@
-# Generation candidates and quarantine (v1)
+# Generate candidate art safely
 
-Last edited: 2026-11-22. This is an **authoring** interface, not runtime inference.
-Current provider availability reviewed against `tools/assetgenerate.py` and
-[the real-asset guide](CREATING_REAL_ASSETS.md); no paid request or new image generation was run.
+**Goal: generate candidate images into a quarantined folder that `assetc` refuses to pack until a person reviews and approves them.** `tools/assetgenerate.py` does this. The free offline mock is the default; the paid OpenAI adapter needs explicit flags ([real assets](creating-real-assets.md)).
 
 The existing tools have three distinct duties:
 
@@ -30,7 +28,7 @@ model, a single 1024×1024 candidate and a request `seed` of `0` (the live API
 cannot reproduce a seeded image; returned receipts use `seed: null`).
 The current adapter makes one request without retries. The request budget is
 a **preflight allowance, not a guaranteed billing cap**, and API charges are
-separate from ChatGPT. See [real assets and payment safeguards](CREATING_REAL_ASSETS.md)
+separate from ChatGPT. See [real assets and payment safeguards](creating-real-assets.md)
 before considering it; this offline workflow example does **not** invoke it.
 Other real providers remain unregistered until independently approved,
 budgeted and tested. Both providers only create **quarantined candidates**,
@@ -104,7 +102,7 @@ The preflight estimate prevents a known over-budget call; postflight validation 
 
 The mock uses a deterministic seed and prompt-derived checker pattern, so repeated runs are byte-identical. Real hosted models may not reproduce byte-identical outputs; preserve the **approved resulting bytes** and provenance rather than promising reproducible model generation.
 
-See [candidate visual review](CANDIDATE_REVIEW.md) for the optional contact-sheet tool, which validates source hashes and generates an unapproved comparison image.
+See [candidate visual review](candidate-review.md) for the optional contact-sheet tool, which validates source hashes and generates an unapproved comparison image.
 
 ## Scope and next work
 

@@ -1,8 +1,8 @@
-# Deterministic sprite atlas stage (v1)
+# Build sprite atlases
 
-Last edited: 2026-11-19. Status: offline authoring; renderer integration not yet shipped.
+**Goal: pack approved sprite strips into one RGBA atlas PNG plus JSON frame metadata, ready for `assetc`.** `tools/atlasprep.py` does this offline. The renderer does not read atlases yet ([#3](https://github.com/Danton-Industries/myengine-asset-pipeline/issues/3)).
 
-Run this step after the reviewed source adapters in [SOURCE_WORKFLOW.md](SOURCE_WORKFLOW.md).
+Run this step after the reviewed source adapters in [source workflow](source-workflow.md).
 Human and AI artwork both become ordinary approved PNG files. This step never
 calls an AI service, uses provider credentials, or changes the .pak wire format.
 
