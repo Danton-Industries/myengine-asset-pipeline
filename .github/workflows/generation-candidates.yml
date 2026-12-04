@@ -38,6 +38,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # Compile jobs per build: organization Actions variable CI_BUILD_JOBS
+  # (fallback 2). Never derive it from nproc.
+  CI_BUILD_JOBS: ${{ vars.CI_BUILD_JOBS || '2' }}
+  # CTest slots, tuned separately from compile jobs: CI_TEST_JOBS (fallback 4).
+  CI_TEST_JOBS: ${{ vars.CI_TEST_JOBS || '4' }}
+
 jobs:
   offline-generation:
     runs-on: ubuntu-24.04
@@ -62,9 +69,9 @@ jobs:
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
             -DASSET_PIPELINE_WITH_ZSTD=OFF
       - name: Build C++ asset compiler and pak runtime tests
-        run: cmake --build build --parallel 4
+        run: cmake --build build --parallel "$CI_BUILD_JOBS"
       - name: Test pak runtime and asset compiler quarantine contracts
-        run: ctest --test-dir build --output-on-failure --parallel 4 -R '^(pak_.*|assetc_regressions)$'
+        run: ctest --test-dir build --output-on-failure --parallel "$CI_TEST_JOBS" -R '^(pak_.*|assetc_regressions)$'
 
       # Preserve the zstd-off checks above: they verify unsupported
       # compression is rejected rather than accidentally emitted.
@@ -80,10 +87,10 @@ jobs:
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
             -DASSET_PIPELINE_WITH_ZSTD=ON
       - name: Build Zstd-enabled C++ pak tests
-        run: cmake --build build-zstd --parallel 4
+        run: cmake --build build-zstd --parallel "$CI_BUILD_JOBS"
       - name: Require and run compressed pak and assetc regressions
         run: |
           # A CMake option alone permits an absent optional library.
           # Ensure the Zstd-specific test was actually registered.
           ctest --test-dir build-zstd --show-only -R '^pak_roundtrip_zstd' | grep -F 'Total Tests: 1'
-          ctest --test-dir build-zstd --output-on-failure --parallel 4 -R '^(pak_.*|assetc_regressions)$'
+          ctest --test-dir build-zstd --output-on-failure --parallel "$CI_TEST_JOBS" -R '^(pak_.*|assetc_regressions)$'
